@@ -11,8 +11,7 @@ const legalDate = '14 de dezembro de 2026';
 function LegalBrand() {
   return (
     <a className="legal-brand" href="/" aria-label="UZZI, voltar para a loja">
-      <span className="legal-brand-mark"><img src="/WhatsApp_Image_2026-12-13_at_18.12.27.jpeg" alt="Logo UZZI" /></span>
-      <span><strong>UZZI</strong><small>acessórios</small></span>
+      <span className="legal-brand-mark"><img src="/uzzi-logo.png" alt="" /></span>
     </a>
   );
 }

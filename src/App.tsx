@@ -38,7 +38,7 @@ type CartItem = {
   quantity: number;
 };
 
-const logoSrc = '/WhatsApp_Image_2026-12-13_at_18.12.27.jpeg';
+const logoSrc = '/uzzi-logo.png';
 const whatsappUrl = 'https://wa.me/5531982516225?text=Ol%C3%A1%2C%20quero%20conhecer%20as%20pe%C3%A7as%20da%20UZZI.';
 
 const products: Product[] = [
@@ -99,18 +99,12 @@ const categories: Category[] = ['Todos', 'Colares', 'Brincos', 'Anéis', 'Pulsei
 const formatCurrency = (value: number): string =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 
-function Logo({ compact = false }: { compact?: boolean }) {
+function Logo() {
   return (
-    <a className={`brand ${compact ? 'brand-compact' : ''}`} href="#inicio" aria-label="UZZI joias, início">
+    <a className="brand" href="#inicio" aria-label="UZZI joias, início">
       <span className="brand-mark">
-        <img src={logoSrc} alt="Logo UZZI" />
+        <img src={logoSrc} alt="" />
       </span>
-      {!compact && (
-        <span className="brand-name">
-          <strong>UZZI</strong>
-          <small>acessórios</small>
-        </span>
-      )}
     </a>
   );
 }
@@ -304,22 +298,16 @@ function Storefront() {
 
       <main>
         <section className="hero" id="inicio">
+          <img className="hero-background" src="/uzzi-hero.png" alt="" />
           <div className="hero-copy">
-            <span className="section-kicker"><span /> A beleza mora nos detalhes</span>
-            <h1>Peças que guardam <em>a sua história.</em></h1>
+            <span className="section-kicker"><span /> Coleção UZZI</span>
+            <h1>Sua dose diária de <em>autoestima.</em></h1>
             <p>Joias delicadas para celebrar quem você é hoje — e todas as versões que ainda vai descobrir.</p>
             <div className="hero-actions">
-              <button className="button button-light" type="button" onClick={scrollToCollection}>Explorar coleção <ArrowRight size={16} /></button>
-              <a className="text-link text-link-light" href="#nossa-historia">Conheça a UZZI <ArrowRight size={15} /></a>
+              <button className="button button-light" type="button" onClick={scrollToCollection}>Ver coleção <ArrowRight size={16} /></button>
+              <a className="text-link text-link-light" href="#nossa-historia">Nossa história <ArrowRight size={15} /></a>
             </div>
             <div className="hero-note"><span className="note-line" /> Design autoral, feito para durar</div>
-          </div>
-          <div className="hero-visual">
-            <div className="hero-image-frame">
-              <img src="https://images.pexels.com/photos/36324985/pexels-photo-36324985.jpeg?auto=compress&cs=tinysrgb&h=650&w=940" alt="Mulher usando joias douradas em um momento especial" />
-              <div className="image-stamp"><span>UZZI</span><small>desde 2021</small></div>
-            </div>
-            <div className="hero-floating-card"><span>01</span><p>Pequenos<br /><strong>grandes brilhos</strong></p><ArrowRight size={17} /></div>
           </div>
         </section>
 
