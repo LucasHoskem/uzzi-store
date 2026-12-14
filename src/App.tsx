@@ -1,8 +1,12 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { AuthModal } from '@/components/AuthModal';
+import { supabase } from '@/lib/supabase';
+import type { User } from '@supabase/supabase-js';
 import {
   ArrowRight,
   Heart,
   Instagram,
+  LogIn,
   Menu,
   MessageCircle,
   Minus,
@@ -12,6 +16,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Truck,
+  UserRound,
   X,
 } from 'lucide-react';
 
@@ -156,6 +161,25 @@ function App() {
   const [favorites, setFavorites] = useState<number[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [toast, setToast] = useState('');
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (isMounted) setUser(data.session?.user ?? null);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+
+    return () => {
+      isMounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   const visibleProducts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -179,6 +203,15 @@ function App() {
 
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>): void => {
     setSearchQuery(event.target.value);
+  };
+
+  const handleSignOut = async (): Promise<void> => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      showToast('Não foi possível sair agora.');
+      return;
+    }
+    showToast('Você saiu da sua conta.');
   };
 
   const toggleFavorite = (productId: number): void => {
@@ -242,6 +275,17 @@ function App() {
               <Search size={17} />
               <input value={searchQuery} onChange={handleSearchChange} placeholder="Buscar peças" aria-label="Buscar peças" />
             </label>
+            {user ? (
+              <button className="account-button" type="button" title="Clique para sair" onClick={handleSignOut}>
+                <UserRound size={18} />
+                <span>{user.user_metadata?.full_name?.split(' ')[0] || 'Minha conta'}</span>
+              </button>
+            ) : (
+              <button className="account-button" type="button" onClick={() => setIsAuthOpen(true)}>
+                <LogIn size={18} />
+                <span>Entrar</span>
+              </button>
+            )}
             <button className="icon-button bag-button" type="button" aria-label={`Abrir sacola com ${cartCount} itens`} onClick={() => setIsCartOpen(true)}>
               <ShoppingBag size={20} />
               {cartCount > 0 && <span>{cartCount}</span>}
@@ -335,6 +379,8 @@ function App() {
       </footer>
 
       <a className="whatsapp-button" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Falar com a UZZI pelo WhatsApp"><MessageCircle size={21} /><span>Fale com a gente</span></a>
+
+      {isAuthOpen && <AuthModal onClose={() => setIsAuthOpen(false)} onSuccess={showToast} />}
 
       {toast && <div className="toast"><Sparkles size={16} /> {toast}</div>}
 
