@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { AuthModal } from '@/components/AuthModal';
+import { LegalPage } from '@/components/LegalPage';
 import { supabase } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
 import {
@@ -153,7 +154,7 @@ function ProductCard({
   );
 }
 
-function App() {
+function Storefront() {
   const [activeCategory, setActiveCategory] = useState<Category>('Todos');
   const [searchQuery, setSearchQuery] = useState('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -382,7 +383,7 @@ function App() {
 
       <footer className="site-footer" id="rodape">
         <div className="footer-top"><Logo /><p>Para todos os seus<br /><em>momentos de brilho.</em></p><div className="footer-social"><span>Fale com a UZZI</span><a className="whatsapp-footer-link" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Falar com a UZZI pelo WhatsApp"><MessageCircle size={18} /></a><a href="#instagram" aria-label="Instagram da UZZI"><Instagram size={18} /></a></div></div>
-        <div className="footer-bottom"><span>© 2024 UZZI Acessórios. Feito com intenção.</span><div><a href="#politica">Política de privacidade</a><a href="#trocas">Trocas e devoluções</a></div><span>Feito para durar</span></div>
+        <div className="footer-bottom"><span>© 2024 UZZI Acessórios. Feito com intenção.</span><div><a href="/politica-de-privacidade">Política de privacidade</a><a href="/termos-de-uso">Termos de uso e serviço</a></div><span>Feito para durar</span></div>
       </footer>
 
       <a className="whatsapp-button" href={whatsappUrl} target="_blank" rel="noreferrer" aria-label="Falar com a UZZI pelo WhatsApp"><MessageCircle size={21} /><span>Fale com a gente</span></a>
@@ -394,6 +395,15 @@ function App() {
       {isCartOpen && <div className="cart-overlay" role="presentation" onClick={() => setIsCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-label="Sua sacola" onClick={(event) => event.stopPropagation()}><div className="cart-header"><div><span className="eyebrow">Seu momento</span><h2>Sua sacola <span>({cartCount})</span></h2></div><button className="close-button" type="button" aria-label="Fechar sacola" onClick={() => setIsCartOpen(false)}><X size={21} /></button></div>{cart.length > 0 ? <><div className="cart-items">{cart.map((item: CartItem) => <div className="cart-item" key={item.product.id}><img src={item.product.image} alt={item.product.name} /><div className="cart-item-info"><span className="eyebrow">{item.product.category}</span><h3>{item.product.name}</h3><strong>{formatCurrency(item.product.price)}</strong><div className="quantity-control"><button type="button" aria-label="Diminuir quantidade" onClick={() => changeQuantity(item.product.id, -1)}><Minus size={13} /></button><span>{item.quantity}</span><button type="button" aria-label="Aumentar quantidade" onClick={() => changeQuantity(item.product.id, 1)}><Plus size={13} /></button></div></div></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><strong>{formatCurrency(cartTotal)}</strong></div><small>Frete calculado no checkout</small><button className="button button-dark checkout-button" type="button" onClick={() => showToast('O checkout estará disponível em breve.')}>Finalizar pedido <ArrowRight size={16} /></button></div></> : <div className="empty-cart"><div className="empty-bag"><ShoppingBag size={24} /></div><h3>Sua sacola está esperando</h3><p>Adicione peças que combinam com a sua história.</p><button className="button button-dark" type="button" onClick={() => { setIsCartOpen(false); scrollToCollection(); }}>Explorar peças <ArrowRight size={16} /></button></div>}</aside></div>}
     </div>
   );
+}
+
+function App() {
+  const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+
+  if (currentPath === '/politica-de-privacidade') return <LegalPage kind="privacy" />;
+  if (currentPath === '/termos-de-uso') return <LegalPage kind="terms" />;
+
+  return <Storefront />;
 }
 
 export default App;
