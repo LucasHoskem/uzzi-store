@@ -28,6 +28,10 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
 
   const handleGoogleLogin = async (): Promise<void> => {
     setError('');
+    if (!supabase) {
+      setError('O serviço de autenticação ainda não está configurado.');
+      return;
+    }
     setIsLoading(true);
     const { error: googleError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -45,6 +49,11 @@ export function AuthModal({ onClose, onSuccess }: AuthModalProps) {
 
     if (mode === 'signup' && name.trim().length < 2) {
       setError('Digite seu nome para criar a conta.');
+      return;
+    }
+
+    if (!supabase) {
+      setError('O serviço de autenticação ainda não está configurado.');
       return;
     }
 

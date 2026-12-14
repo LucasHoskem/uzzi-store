@@ -165,6 +165,8 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
+    if (!supabase) return undefined;
+
     let isMounted = true;
 
     supabase.auth.getSession().then(({ data }) => {
@@ -206,6 +208,11 @@ function App() {
   };
 
   const handleSignOut = async (): Promise<void> => {
+    if (!supabase) {
+      showToast('O serviço de autenticação ainda não está configurado.');
+      return;
+    }
+
     const { error } = await supabase.auth.signOut();
     if (error) {
       showToast('Não foi possível sair agora.');
