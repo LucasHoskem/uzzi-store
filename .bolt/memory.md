@@ -4,7 +4,8 @@
 
 - Loja ecommerce de acessórios (joias) da marca **UZZI**; vitrine com catálogo, busca, filtros, favoritos, sacola lateral e autenticação (e-mail+senha e Google via Supabase).
 - Público: consumidoras finais; experiência de boutique elegante.
-- Páginas legais públicas criadas: **/politica-de-privacidade** (Política de Privacidade) e **/termos-de-uso** (Termos de Uso e Serviço), acessíveis sem login, com textos baseados em LGPD, CDC, comércio eletrônico e nas práticas reais da loja (Google Auth, Supabase, WhatsApp, favoritos, sacola).
+- Páginas legais públicas: **/politica-de-privacidade** e **/termos-de-uso**, sem login, baseadas em LGPD/CDC e práticas reais da loja (Google Auth, Supabase, WhatsApp, favoritos, sacola).
+- **Painel administrativo em /admin**: login e-mail/senha restrito a um único e-mail administrativo (`contato.byuzzi@gmail.com`); no primeiro acesso cria a conta admin e exige novo login (senha nunca gravada em código/memória). Quatro seções: produtos (adicionar, editar, ocultar, remover), cupons (porcentagem ou valor fixo, compra mínima, validade, limite de usos, ativar/desativar), compras (pedidos com itens, total, cliente, status) e clientes (cadastro e último acesso).
 
 ## Brand personality & voice
 
@@ -14,26 +15,28 @@
 ## Visual design & UX direction
 
 - Paleta: creme (fundo), vinho (destaque), dourado suave (acentos).
-- Páginas legais seguem a identidade UZZI (layout boutique, responsivo), com índice de conteúdo e avisos destacados para itens pendentes de confirmação; links adicionados ao rodapé.
-- Componentes existentes: busca, filtros, favoritos, sacola drawer com quantidade, destaque de frete grátis, newsletter, botão flutuante de WhatsApp (sem sobrepor avisos/sacola; acesso duplicado no rodapé), tela de autenticação com abas entrar/criar conta/Google e mostrar/ocultar senha; header reflete sessão.
-- Imagens reais de joias externas; stack Vite + React, JSX, Tailwind, lucide-react (conforme `.bolt/prompt`); Supabase para auth/banco.
+- Componentes: busca, filtros, favoritos, sacola drawer com quantidade, destaque de frete grátis, newsletter, botão flutuante de WhatsApp (sem sobrepor avisos/sacola; duplicado no rodapé), tela de autenticação com abas entrar/criar conta/Google e mostrar/ocultar senha; header reflete sessão.
+- Páginas legais com identidade UZZI, índice de conteúdo e avisos destacados para itens pendentes; links no rodapé.
+- Imagens reais de joias externas; stack Vite + React, JSX, Tailwind, lucide-react; Supabase para auth/banco.
 
 ## Decisions, constraints & rationale
 
 - Identidade visual criada do zero a partir da logo.
-- Checkout demonstrativo ("disponível em breve"), sem pagamento real.
-- Banco Supabase com catálogo (6 produtos demo), favoritos e sacola por cliente, protegidos por RLS (acesso somente aos próprios dados); permissões amplas herdadas foram restringidas.
-- Credenciais apenas em variáveis de ambiente públicas em runtime (nunca na memória); chave administrativa não exposta; sessão persistente com logout pelo header.
-- Textos legais redigidos pela IA como base preliminar, com sinalização visual das informações comerciais/jurídicas a confirmar pelo usuário (CNPJ/CPF, endereço, contato de privacidade/encarregado LGPD, regras de troca, entrega, pagamento, foro); recomendação de revisão jurídica antes da publicação.
-- Google OAuth configurável no Bolt (Authentication → Continue with Google); URLs de origem/callback copiadas para o Google Cloud Console; teste apenas no site publicado.
-- Convenções de `.bolt/prompt` seguidas (alias `@/`, sem pacotes extras de UI/ícones); limpeza de ícones não utilizados feita.
+- Checkout demonstrativo ("disponível em breve"), sem pagamento real; pedidos reais só aparecerão no painel quando o pagamento for ativado.
+- Supabase: catálogo (6 produtos demo), favoritos e sacola por cliente, protegidos por RLS; permissões amplas do anônimo restringidas em todas as tabelas, incluindo as novas do painel (cupons, clientes, compras, admins).
+- Acesso ao /admin bloqueado no banco (não só na tela); verificação automática de segurança passou sem apontamentos.
+- Credenciais apenas em variáveis de ambiente públicas em runtime (nunca na memória); sessão persistente com logout pelo header.
+- Textos legais como base preliminar com sinalização visual do que confirmar (CNPJ/CPF, endereço, encarregado LGPD, trocas, entrega, pagamento, foro); recomendação de revisão jurídica.
+- Google OAuth configurável no Bolt (Authentication → Continue with Google), callback no Google Cloud Console; teste apenas no site publicado.
+- Convenções de `.bolt/prompt` seguidas (alias `@/`, sem pacotes extras); ícones não utilizados limpos.
 
 ## Open questions & assumptions
 
-- Dados legais da loja a confirmar pelo usuário: CNPJ/CPF, endereço, contato do encarregado LGPD, foro de eleição, regras comerciais (trocas, entrega, pagamento, prazos).
-- Integração real de checkout/pagamento e frete ainda não definida.
-- Configuração do Google OAuth (Client ID/Secret/callback) depende de cadastro do usuário no Bolt/Google Cloud.
-- Catálogo usa 6 produtos de demonstração; aguarda lista real.
+- Dados legais a confirmar: CNPJ/CPF, endereço, encarregado LGPD, foro, regras comerciais (trocas, entrega, pagamento, prazos).
+- Integração real de checkout/pagamento e frete não definida.
+- Google OAuth depende de cadastro do usuário no Bolt/Google Cloud.
+- Catálogo com 6 produtos demo; aguarda lista real.
 - Paleta creme/vinho/dourado assumida a partir da logo (sem confirmação explícita).
 - Mensagem inicial do WhatsApp e horários de atendimento não confirmados.
-- Conteúdo jurídico das páginas legais ainda não revisado por advogado/assessoria.
+- Conteúdo jurídico das páginas legais não revisado por advogado/assessoria.
+- Senha do painel foi exposta no chat; usuário deve trocá-la ("Esqueci minha senha" ou redefinição orientada).

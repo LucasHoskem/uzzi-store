@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { AdminPage } from '@/components/AdminPage';
 import { AuthModal } from '@/components/AuthModal';
 import { LegalPage } from '@/components/LegalPage';
 import { supabase } from '@/lib/supabase';
@@ -388,6 +389,7 @@ function Storefront() {
 function App() {
   const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
 
+  if (currentPath === '/admin') return <AdminPage />;
   if (currentPath === '/politica-de-privacidade') return <LegalPage kind="privacy" />;
   if (currentPath === '/termos-de-uso') return <LegalPage kind="terms" />;
 
