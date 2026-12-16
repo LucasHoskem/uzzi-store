@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
+  Boxes,
   Eye,
   EyeOff,
   Package,
@@ -29,6 +30,7 @@ type DbProduct = {
   image_url: string;
   badge: string | null;
   is_active: boolean;
+  stock: number;
 };
 
 type Coupon = {
@@ -108,6 +110,7 @@ type ProductForm = {
   price: string;
   image_url: string;
   badge: string;
+  stock: string;
   is_active: boolean;
 };
 
@@ -118,6 +121,7 @@ const emptyProductForm: ProductForm = {
   price: '',
   image_url: '',
   badge: '',
+  stock: '0',
   is_active: true,
 };
 
@@ -143,7 +147,7 @@ const emptyCouponForm: CouponForm = {
   is_active: true,
 };
 
-type TabKey = 'products' | 'coupons' | 'orders' | 'customers';
+type TabKey = 'products' | 'stock' | 'coupons' | 'orders' | 'customers';
 
 function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -240,12 +244,19 @@ function AdminPage() {
       return;
     }
 
+    const stock = Number(productForm.stock);
+    if (!Number.isInteger(stock) || stock < 0) {
+      showToast('Informe um estoque válido (número inteiro a partir de zero).');
+      return;
+    }
+
     const payload = {
       name: productForm.name.trim(),
       category: productForm.category,
       price,
       image_url: productForm.image_url.trim(),
       badge: productForm.badge.trim() || null,
+      stock,
       is_active: productForm.is_active,
     };
 
@@ -373,6 +384,7 @@ function AdminPage() {
 
   const tabs: { key: TabKey; label: string; icon: typeof Package; count: number }[] = [
     { key: 'products', label: 'Produtos', icon: Package, count: products.length },
+    { key: 'stock', label: 'Estoque', icon: Boxes, count: products.reduce((total, product) => total + product.stock, 0) },
     { key: 'coupons', label: 'Cupons', icon: Ticket, count: coupons.length },
     { key: 'orders', label: 'Compras', icon: ShoppingBag, count: orders.length },
     { key: 'customers', label: 'Clientes', icon: Users, count: customers.length },
@@ -470,6 +482,16 @@ function AdminPage() {
                     placeholder="Novo, Mais vendido…"
                   />
                 </label>
+                <label>
+                  Estoque (unidades)
+                  <input
+                    value={productForm.stock}
+                    onChange={(e) => setProductForm({ ...productForm, stock: e.target.value.replace(/\D/g, '') })}
+                    inputMode="numeric"
+                    placeholder="0"
+                    required
+                  />
+                </label>
                 <label className="admin-checkbox">
                   <input
                     type="checkbox"
@@ -487,7 +509,7 @@ function AdminPage() {
             <div className="admin-table-wrap">
               <table className="admin-table">
                 <thead>
-                  <tr><th>Peça</th><th>Categoria</th><th>Preço</th><th>Status</th><th>Ações</th></tr>
+                  <tr><th>Peça</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Status</th><th>Ações</th></tr>
                 </thead>
                 <tbody>
                   {products.map((product) => (
@@ -503,6 +525,11 @@ function AdminPage() {
                       </td>
                       <td>{product.category}</td>
                       <td>{formatCurrency(product.price)}</td>
+                      <td>
+                        <span className={`admin-stock-tag ${product.stock === 0 ? 'is-out' : product.stock <= 3 ? 'is-low' : ''}`}>
+                          {product.stock} un.
+                        </span>
+                      </td>
                       <td>
                         <span className={`admin-status ${product.is_active ? 'is-on' : 'is-off'}`}>
                           {product.is_active ? 'Visível' : 'Oculta'}
@@ -522,6 +549,7 @@ function AdminPage() {
                               price: String(product.price),
                               image_url: product.image_url,
                               badge: product.badge ?? '',
+                              stock: String(product.stock),
                               is_active: product.is_active,
                             })}
                           >
@@ -540,13 +568,15 @@ function AdminPage() {
                     </tr>
                   ))}
                   {products.length === 0 && (
-                    <tr><td colSpan={5} className="admin-empty">Nenhuma peça cadastrada ainda.</td></tr>
+                    <tr><td colSpan={6} className="admin-empty">Nenhuma peça cadastrada ainda.</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
           </section>
         )}
+
+        {activeTab === 'stock' && <StockSection products={products} showToast={showToast} onSaved={loadAll} />}
 
         {activeTab === 'coupons' && (
           <section className="admin-section">
@@ -786,6 +816,118 @@ function AdminPage() {
 
       {toast && <div className="toast"><Sparkles size={16} /> {toast}</div>}
     </div>
+  );
+}
+
+function StockSection({
+  products,
+  showToast,
+  onSaved,
+}: {
+  products: DbProduct[];
+  showToast: (message: string) => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+
+  const draftFor = (product: DbProduct): string => drafts[product.id] ?? String(product.stock);
+
+  const setDraft = (productId: number, value: string): void => {
+    setDrafts((current) => ({ ...current, [productId]: value.replace(/\D/g, '') }));
+  };
+
+  const saveStock = async (product: DbProduct): Promise<void> => {
+    if (!supabase) return;
+    const stock = Number(draftFor(product));
+    if (!Number.isInteger(stock) || stock < 0) {
+      showToast('Informe um número inteiro a partir de zero.');
+      return;
+    }
+    if (stock === product.stock) return;
+
+    const { error } = await supabase.from('products').update({ stock }).eq('id', product.id);
+    if (error) {
+      showToast(getAdminErrorMessage(error.message));
+      return;
+    }
+    showToast(`Estoque de "${product.name}" atualizado para ${stock} un.`);
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[product.id];
+      return next;
+    });
+    await onSaved();
+  };
+
+  const lowStock = products.filter((product) => product.stock <= 3);
+
+  return (
+    <section className="admin-section">
+      <div className="admin-section-head">
+        <h1>Controle de estoque</h1>
+        {lowStock.length > 0 && (
+          <span className="admin-stock-alert">
+            {lowStock.length === 1
+              ? '1 peça com estoque baixo ou zerado'
+              : `${lowStock.length} peças com estoque baixo ou zerado`}
+          </span>
+        )}
+      </div>
+
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr><th>Peça</th><th>Estoque atual</th><th>Ajustar quantidade</th></tr>
+          </thead>
+          <tbody>
+            {products.map((product) => {
+              const draft = draftFor(product);
+              return (
+                <tr key={product.id}>
+                  <td>
+                    <div className="admin-product-cell">
+                      <img src={product.image_url} alt="" />
+                      <div>
+                        <strong>{product.name}</strong>
+                        <small>{product.category}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`admin-stock-tag ${product.stock === 0 ? 'is-out' : product.stock <= 3 ? 'is-low' : ''}`}>
+                      {product.stock} un.
+                    </span>
+                  </td>
+                  <td>
+                    <div className="admin-stock-editor">
+                      <button type="button" aria-label={`Retirar uma unidade de ${product.name}`} onClick={() => setDraft(product.id, String(Math.max(0, (Number(draft) || 0) - 1)))}>−</button>
+                      <input
+                        value={draft}
+                        onChange={(e) => setDraft(product.id, e.target.value)}
+                        inputMode="numeric"
+                        aria-label={`Estoque de ${product.name}`}
+                      />
+                      <button type="button" aria-label={`Acrescentar uma unidade de ${product.name}`} onClick={() => setDraft(product.id, String((Number(draft) || 0) + 1))}>+</button>
+                      <button
+                        className="admin-stock-save"
+                        type="button"
+                        disabled={Number(draft) === product.stock}
+                        onClick={() => void saveStock(product)}
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {products.length === 0 && (
+              <tr><td colSpan={3} className="admin-empty">Nenhuma peça cadastrada ainda.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
