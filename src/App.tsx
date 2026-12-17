@@ -32,6 +32,7 @@ type Product = {
   image: string;
   badge?: string;
   tone: string;
+  stock: number;
 };
 
 type CartItem = {
@@ -39,61 +40,44 @@ type CartItem = {
   quantity: number;
 };
 
+type DbProductRow = {
+  id: number;
+  slug: string | null;
+  name: string;
+  category: string;
+  price: number;
+  image_url: string | null;
+  badge: string | null;
+  tone: string | null;
+  stock: number;
+};
+
+const dbProductToProduct = (row: DbProductRow): Product | null => {
+  const category = categoryBySlug[row.slug ?? ''];
+  if (!row.image_url || !category) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    category,
+    price: Number(row.price),
+    image: row.image_url,
+    badge: row.badge ?? undefined,
+    tone: row.tone || 'ivory',
+    stock: row.stock,
+  };
+};
+
 const logoSrc = '/uzzi-logo.png';
 const whatsappUrl = 'https://wa.me/5531982516225?text=Ol%C3%A1%2C%20quero%20conhecer%20as%20pe%C3%A7as%20da%20UZZI.';
 
-const products: Product[] = [
-  {
-    id: 1,
-    name: 'Colar Gota de Luz',
-    category: 'Colares',
-    price: 189.9,
-    image: 'https://images.pexels.com/photos/27357178/pexels-photo-27357178.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-    badge: 'Mais vendido',
-    tone: 'blush',
-  },
-  {
-    id: 2,
-    name: 'Pérola Serena',
-    category: 'Colares',
-    price: 229.9,
-    image: 'https://images.pexels.com/photos/36854162/pexels-photo-36854162.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-    badge: 'Novo',
-    tone: 'ivory',
-  },
-  {
-    id: 3,
-    name: 'Argola Aura',
-    category: 'Brincos',
-    price: 119.9,
-    image: 'https://images.pexels.com/photos/14940718/pexels-photo-14940718.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-    tone: 'sand',
-  },
-  {
-    id: 4,
-    name: 'Laço Dourado',
-    category: 'Pulseiras',
-    price: 159.9,
-    image: 'https://images.pexels.com/photos/34444200/pexels-photo-34444200.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-    tone: 'rose',
-  },
-  {
-    id: 5,
-    name: 'Ponto de Encontro',
-    category: 'Colares',
-    price: 199.9,
-    image: 'https://images.pexels.com/photos/13292930/pexels-photo-13292930.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-    tone: 'blue',
-  },
-  {
-    id: 6,
-    name: 'Brilho Sutil',
-    category: 'Brincos',
-    price: 139.9,
-    image: 'https://images.pexels.com/photos/5442466/pexels-photo-5442466.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-    tone: 'aqua',
-  },
-];
+const categoryBySlug: Record<string, Product['category']> = {
+  'colar-gota-de-luz': 'Colares',
+  'perola-serena': 'Colares',
+  'argola-aura': 'Brincos',
+  'laco-dourado': 'Pulseiras',
+  'ponto-de-encontro': 'Colares',
+  'brilho-sutil': 'Brincos',
+};
 
 const categories: Category[] = ['Todos', 'Colares', 'Brincos', 'Anéis', 'Pulseiras'];
 
@@ -121,6 +105,8 @@ function ProductCard({
   onToggleFavorite: (productId: number) => void;
   onAdd: (product: Product) => void;
 }) {
+  const isSoldOut = product.stock <= 0;
+  const isLowStock = product.stock > 0 && product.stock <= 3;
   return (
     <article className="product-card">
       <div className={`product-image ${product.tone}`}>
@@ -134,14 +120,18 @@ function ProductCard({
         >
           <Heart size={17} fill={isFavorite ? 'currentColor' : 'none'} />
         </button>
-        <button className="quick-add" type="button" onClick={() => onAdd(product)}>
-          Adicionar à sacola <Plus size={14} />
+        {isSoldOut && <span className="product-sold-out">Esgotada</span>}
+        <button className="quick-add" type="button" disabled={isSoldOut} onClick={() => onAdd(product)}>
+          {isSoldOut ? 'Esgotada' : 'Adicionar à sacola'} {!isSoldOut && <Plus size={14} />}
         </button>
       </div>
       <div className="product-info">
         <div>
           <span className="eyebrow">{product.category}</span>
           <h3>{product.name}</h3>
+          <span className={`product-stock ${isLowStock ? 'is-low' : ''}`}>
+            {isSoldOut ? 'Esgotada' : isLowStock ? `Últimas ${product.stock} un.` : `${product.stock} disponíveis`}
+          </span>
         </div>
         <strong>{formatCurrency(product.price)}</strong>
       </div>
@@ -159,6 +149,8 @@ function Storefront() {
   const [toast, setToast] = useState('');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [dbProducts, setDbProducts] = useState<Product[] | null>(null);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -168,6 +160,20 @@ function Storefront() {
     supabase.auth.getSession().then(({ data }) => {
       if (isMounted) setUser(data.session?.user ?? null);
     });
+
+    supabase
+      .from('products')
+      .select('id,slug,name,category,price,image_url,badge,tone,stock,is_active')
+      .eq('is_active', true)
+      .order('id')
+      .then(({ data: rows, error: listError }) => {
+        if (!isMounted) return;
+        if (listError || !rows || rows.length === 0) {
+          setDbProducts([]);
+          return;
+        }
+        setDbProducts(rows.map(dbProductToProduct).filter((product): product is Product => product !== null));
+      });
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
@@ -181,7 +187,7 @@ function Storefront() {
 
   const visibleProducts = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
-    return products.filter((product: Product) => {
+    return (dbProducts ?? []).filter((product: Product) => {
       const matchesCategory = activeCategory === 'Todos' || product.category === activeCategory;
       const matchesSearch =
         !normalizedQuery ||
@@ -189,7 +195,7 @@ function Storefront() {
         product.category.toLowerCase().includes(normalizedQuery);
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, searchQuery]);
+  }, [activeCategory, searchQuery, dbProducts]);
 
   const cartCount = cart.reduce((total: number, item: CartItem) => total + item.quantity, 0);
   const cartTotal = cart.reduce((total: number, item: CartItem) => total + item.product.price * item.quantity, 0);
@@ -226,8 +232,17 @@ function Storefront() {
   };
 
   const addToCart = (product: Product): void => {
+    if (product.stock <= 0) {
+      showToast(`${product.name} está esgotada no momento.`);
+      return;
+    }
     setCart((currentCart: CartItem[]) => {
       const item = currentCart.find((cartItem: CartItem) => cartItem.product.id === product.id);
+      const currentQuantity = item ? item.quantity : 0;
+      if (currentQuantity + 1 > product.stock) {
+        showToast(`Só temos ${product.stock} un. de "${product.name}" em estoque.`);
+        return currentCart;
+      }
       if (item) {
         return currentCart.map((cartItem: CartItem) =>
           cartItem.product.id === product.id ? { ...cartItem, quantity: cartItem.quantity + 1 } : cartItem,
@@ -242,11 +257,57 @@ function Storefront() {
   const changeQuantity = (productId: number, change: number): void => {
     setCart((currentCart: CartItem[]) =>
       currentCart
-        .map((item: CartItem) =>
-          item.product.id === productId ? { ...item, quantity: item.quantity + change } : item,
-        )
+        .map((item: CartItem) => {
+          if (item.product.id !== productId) return item;
+          const nextQuantity = item.quantity + change;
+          if (change > 0 && nextQuantity > item.product.stock) {
+            showToast(`Só temos ${item.product.stock} un. de "${item.product.name}" em estoque.`);
+            return item;
+          }
+          return { ...item, quantity: nextQuantity };
+        })
         .filter((item: CartItem) => item.quantity > 0),
     );
+  };
+
+  const handleCheckout = async (): Promise<void> => {
+    if (!supabase) {
+      showToast('O serviço de pedidos ainda não está configurado.');
+      return;
+    }
+    if (!user) {
+      setIsCartOpen(false);
+      setIsAuthOpen(true);
+      showToast('Entre na sua conta para finalizar o pedido.');
+      return;
+    }
+
+    setIsPlacingOrder(true);
+    const { data, error } = await supabase.rpc('place_uzzi_order', {
+      p_items: cart.map((item: CartItem) => ({ product_id: item.product.id, quantity: item.quantity })),
+      p_customer_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Cliente UZZI',
+      p_customer_phone: null,
+      p_coupon_code: null,
+    });
+    setIsPlacingOrder(false);
+
+    if (error || !data) {
+      const message = error?.message ?? '';
+      if (message.includes('insufficient_stock')) showToast('Alguém foi mais rápida: uma das peças acabou de esgotar. Ajuste as quantidades.');
+      else if (message.includes('product_unavailable')) showToast('Uma das peças da sacola não está mais disponível.');
+      else showToast('Não foi possível concluir o pedido agora. Tente novamente.');
+      return;
+    }
+
+    setCart([]);
+    setIsCartOpen(false);
+    showToast('Pedido confirmado com sucesso! Em breve entraremos em contato');
+    const { data: rows } = await supabase
+      .from('products')
+      .select('id,slug,name,category,price,image_url,badge,tone,stock,is_active')
+      .eq('is_active', true)
+      .order('id');
+    if (rows) setDbProducts(rows.map(dbProductToProduct).filter((product): product is Product => product !== null));
   };
 
   const scrollToCollection = (): void => {
@@ -356,7 +417,7 @@ function Storefront() {
           ) : (
             <div className="empty-products"><Search size={25} /><h3>Nenhuma peça encontrada</h3><p>Tente buscar por outro nome ou categoria.</p><button className="text-link" type="button" onClick={() => { setSearchQuery(''); setActiveCategory('Todos'); }}>Limpar busca <ArrowRight size={15} /></button></div>
           )}
-          <div className="collection-footer"><span>Mostrando {visibleProducts.length} de {products.length} peças</span><button className="text-link" type="button" onClick={() => { setActiveCategory('Todos'); setSearchQuery(''); }}>Ver toda a coleção <ArrowRight size={15} /></button></div>
+          <div className="collection-footer"><span>Mostrando {visibleProducts.length} de {dbProducts?.length ?? 0} peças</span><button className="text-link" type="button" onClick={() => { setActiveCategory('Todos'); setSearchQuery(''); }}>Ver toda a coleção <ArrowRight size={15} /></button></div>
         </section>
 
         <section className="story-section" id="nossa-historia">
@@ -381,7 +442,7 @@ function Storefront() {
 
       {toast && <div className="toast"><Sparkles size={16} /> {toast}</div>}
 
-      {isCartOpen && <div className="cart-overlay" role="presentation" onClick={() => setIsCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-label="Sua sacola" onClick={(event) => event.stopPropagation()}><div className="cart-header"><div><span className="eyebrow">Seu momento</span><h2>Sua sacola <span>({cartCount})</span></h2></div><button className="close-button" type="button" aria-label="Fechar sacola" onClick={() => setIsCartOpen(false)}><X size={21} /></button></div>{cart.length > 0 ? <><div className="cart-items">{cart.map((item: CartItem) => <div className="cart-item" key={item.product.id}><img src={item.product.image} alt={item.product.name} /><div className="cart-item-info"><span className="eyebrow">{item.product.category}</span><h3>{item.product.name}</h3><strong>{formatCurrency(item.product.price)}</strong><div className="quantity-control"><button type="button" aria-label="Diminuir quantidade" onClick={() => changeQuantity(item.product.id, -1)}><Minus size={13} /></button><span>{item.quantity}</span><button type="button" aria-label="Aumentar quantidade" onClick={() => changeQuantity(item.product.id, 1)}><Plus size={13} /></button></div></div></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><strong>{formatCurrency(cartTotal)}</strong></div><small>Frete calculado no checkout</small><button className="button button-dark checkout-button" type="button" onClick={() => showToast('O checkout estará disponível em breve.')}>Finalizar pedido <ArrowRight size={16} /></button></div></> : <div className="empty-cart"><div className="empty-bag"><ShoppingBag size={24} /></div><h3>Sua sacola está esperando</h3><p>Adicione peças que combinam com a sua história.</p><button className="button button-dark" type="button" onClick={() => { setIsCartOpen(false); scrollToCollection(); }}>Explorar peças <ArrowRight size={16} /></button></div>}</aside></div>}
+      {isCartOpen && <div className="cart-overlay" role="presentation" onClick={() => setIsCartOpen(false)}><aside className="cart-drawer" role="dialog" aria-modal="true" aria-label="Sua sacola" onClick={(event) => event.stopPropagation()}><div className="cart-header"><div><span className="eyebrow">Seu momento</span><h2>Sua sacola <span>({cartCount})</span></h2></div><button className="close-button" type="button" aria-label="Fechar sacola" onClick={() => setIsCartOpen(false)}><X size={21} /></button></div>{cart.length > 0 ? <><div className="cart-items">{cart.map((item: CartItem) => <div className="cart-item" key={item.product.id}><img src={item.product.image} alt={item.product.name} /><div className="cart-item-info"><span className="eyebrow">{item.product.category}</span><h3>{item.product.name}</h3><strong>{formatCurrency(item.product.price)}</strong><div className="quantity-control"><button type="button" aria-label="Diminuir quantidade" onClick={() => changeQuantity(item.product.id, -1)}><Minus size={13} /></button><span>{item.quantity}</span><button type="button" aria-label="Aumentar quantidade" onClick={() => changeQuantity(item.product.id, 1)}><Plus size={13} /></button></div></div></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><strong>{formatCurrency(cartTotal)}</strong></div><small>Frete calculado no checkout</small><button className="button button-dark checkout-button" type="button" disabled={isPlacingOrder} onClick={() => void handleCheckout()}>{isPlacingOrder ? 'Enviando pedido…' : 'Finalizar pedido'} <ArrowRight size={16} /></button></div></> : <div className="empty-cart"><div className="empty-bag"><ShoppingBag size={24} /></div><h3>Sua sacola está esperando</h3><p>Adicione peças que combinam com a sua história.</p><button className="button button-dark" type="button" onClick={() => { setIsCartOpen(false); scrollToCollection(); }}>Explorar peças <ArrowRight size={16} /></button></div>}</aside></div>}
     </div>
   );
 }

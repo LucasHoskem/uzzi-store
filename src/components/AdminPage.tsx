@@ -775,7 +775,7 @@ function AdminPage() {
                   {orders.length === 0 && (
                     <tr>
                       <td colSpan={5} className="admin-empty">
-                        Nenhuma compra registrada ainda. O checkout da loja ainda é demonstrativo — os pedidos aparecerão aqui quando o pagamento real for ativado.
+                        Nenhuma compra registrada ainda. Assim que uma cliente finalizar um pedido na loja, ele aparece aqui com o estoque já descontado.
                       </td>
                     </tr>
                   )}
